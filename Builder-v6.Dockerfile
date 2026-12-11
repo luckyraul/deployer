@@ -2,9 +2,9 @@ FROM docker:28
 
 MAINTAINER Nikita Tarasov <nikita@mygento.com>
 
-ENV VAULT_VERSION=2.0.0 NOMAD_VERSION=2.0.0 LEVANT_VERSION=0.4.0 NOMADPACK_VERSION=0.4.2 GLIBC_VERSION=2.34-r0
+ENV VAULT_VERSION=2.2.2 NOMAD_VERSION=2.1.1 LEVANT_VERSION=0.4.0 NOMADPACK_VERSION=0.4.2 GLIBC_VERSION=2.34-r0
 
-COPY --from=hairyhenderson/gomplate:v4.3.3 /gomplate /bin/gomplate
+COPY --from=hairyhenderson/gomplate:v5.3.1 /gomplate /bin/gomplate
 
 RUN apk add --no-cache git
 

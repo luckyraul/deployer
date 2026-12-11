@@ -127,20 +127,41 @@ class Workflow
         $tag = $this->replaceVars($tagN);
         $directory = $config['path'] ?? null;
         $env = null;
-        $buildkit = $config['buildkit'] ?? false; // for legacy only
-        if ($buildkit) {
-            $env['DOCKER_BUILDKIT'] = 1;
-        }
         $filename = $config['file'] ?? 'Dockerfile';
 
-        $command = ['docker', 'build', null, null, '--tag', $tag, '-f', $filename, '.'];
+        $command = ['docker', 'build'];
+
+        // Add secret if present
         $secret = $config['secret'] ?? null;
         if ($secret) {
-            $command[2] = '--secret';
-            $command[3] = $secret;
+            $command[] = '--secret';
+            $command[] = $secret;
         }
 
-        $this->execCmd(array_filter($command), $directory, $env, null, null);
+        // Docker build arguments from YAML / ENV
+        $buildArgs = $config['build_args'] ?? [];
+
+        foreach ($buildArgs as $key => $value) {
+            $value = (string) $value;
+
+            // For $VARIABLE
+            if (preg_match('/^\$([A-Za-z_][A-Za-z0-9_]*)$/', $value, $matches)) {
+                $envValue = getenv($matches[1]);
+                $value = false !== $envValue ? $envValue : '';
+            }
+
+            $command[] = '--build-arg';
+            $command[] = $key . '=' . $value;
+        }
+
+        // Add the remaining static arguments
+        $command[] = '--tag';
+        $command[] = $tag;
+        $command[] = '-f';
+        $command[] = $filename;
+        $command[] = '.';
+
+        $this->execCmd($command, $directory, $env, null, null);
         $this->artifacts[$name] = $tag;
     }
 
@@ -180,11 +201,21 @@ class Workflow
             '-out=' . $output,
             $template,
         ];
+
         if ($variables) {
             $command[1] = '-var-file=' . $variables;
         }
 
-        $this->execCmd(array_merge(['levant'], array_filter($command)));
+        $env = [
+            'DEPLOYER_GIT_COMMIT_COUNT' => (string) $this->getCommitCount(),
+            'DEPLOYER_GIT_BRANCH' => $this->getGitBranch() ?? '',
+        ];
+
+        $this->execCmd(
+            array_merge(['levant'], array_filter($command)),
+            null,
+            $env,
+        );
     }
 
     private function nomad(array $config)
@@ -298,9 +329,37 @@ class Workflow
         return str_replace(['ref: refs/heads/', "\n"], '', $gitStr);
     }
 
+    private function getCommitCount(): int
+    {
+        $process = new Process([
+            'git',
+            'rev-list',
+            'HEAD',
+            '--count',
+        ]);
+
+        $process->run();
+
+        if (!$process->isSuccessful()) {
+            return 0;
+        }
+
+        return (int) trim($process->getOutput());
+    }
+
     private function replaceVars(string $text): string
     {
-        return str_replace('$git[\'branch\']', $this->getGitBranch(), $text);
+        return str_replace(
+            [
+                '$git[\'branch\']',
+                '$git[\'commits\']',
+            ],
+            [
+                $this->getGitBranch(),
+                (string) $this->getCommitCount(),
+            ],
+            $text,
+        );
     }
 
     private function replaceArtifacts(string $text): string

@@ -2,7 +2,7 @@ FROM debian:trixie-slim
 
 MAINTAINER Nikita Tarasov <nikita@mygento.com>
 
-ENV DEBIAN_FRONTEND=noninteractive VAULT_VERSION=2.0.0 NOMAD_VERSION=2.0.0 LEVANT_VERSION=0.4.0 NOMADPACK_VERSION=0.4.2
+ENV DEBIAN_FRONTEND=noninteractive VAULT_VERSION=2.2.2 NOMAD_VERSION=2.1.1 LEVANT_VERSION=0.4.0 NOMADPACK_VERSION=0.4.2
 
 RUN apt-get -qq update && \
   apt-get install -qqy locales && apt-get clean && \
@@ -25,7 +25,7 @@ RUN apt-get -qqy install curl wget rsync \
   && npm install --global yarn \
   && npm install --global gulp-cli
 
-COPY --from=hairyhenderson/gomplate:v4.3.3 /gomplate /bin/gomplate
+COPY --from=hairyhenderson/gomplate:v5.3.1 /gomplate /bin/gomplate
 
 RUN wget -q https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip && \
     unzip -o vault_${VAULT_VERSION}_linux_amd64.zip && \
